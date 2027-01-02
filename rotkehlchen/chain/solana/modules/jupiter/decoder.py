@@ -299,10 +299,13 @@ class JupiterDecoder(SolanaDecoderInterface):
             context: SolanaDecoderContext,
             is_deposit: bool,
     ) -> SolanaDecodingOutput:
-        if len(context.instruction.accounts) < 12:
+        min_accounts = 12 if is_deposit else 13
+        if len(context.instruction.accounts) < min_accounts:
+            action = 'deposit' if is_deposit else 'withdraw'
             log.error(
-                'Encountered Jupiter earn deposit instruction with insufficient number of '
-                f'accounts. Expected at least 12, only got: {len(context.instruction.accounts)}',
+                f'Encountered Jupiter earn {action} instruction with insufficient number of '
+                f'accounts. Expected at least {min_accounts}, '
+                f'only got: {len(context.instruction.accounts)}',
             )
             return DEFAULT_SOLANA_DECODING_OUTPUT
 

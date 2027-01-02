@@ -1071,3 +1071,55 @@ def test_swap_native_sol_funded_with_rent(
         counterparty=CPT_JUPITER,
         address=SolanaAddress('5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1'),
     )]
+
+
+def test_decode_earn_withdraw_insufficient_accounts() -> None:
+    """Verify earn withdraw returns default output instead of raising IndexError
+    when given only 12 accounts (account index 12 is required).
+    """
+    from unittest.mock import MagicMock
+
+    from rotkehlchen.chain.solana.decoding.structures import (
+        DEFAULT_SOLANA_DECODING_OUTPUT,
+        SolanaDecoderContext,
+    )
+    from rotkehlchen.chain.solana.modules.jupiter.constants import (
+        JUPITER_LEND_EARN_PROGRAM,
+        LEND_WITHDRAW_DISCRIMINATOR,
+    )
+    from rotkehlchen.chain.solana.modules.jupiter.decoder import JupiterDecoder
+    from rotkehlchen.chain.solana.rpc import Signature
+    from rotkehlchen.chain.solana.types import SolanaInstruction, SolanaTransaction
+    from rotkehlchen.types import Timestamp
+
+    base_tools = MagicMock()
+    decoder = JupiterDecoder(
+        node_inquirer=MagicMock(),
+        base_tools=base_tools,
+        msg_aggregator=MagicMock(),
+    )
+    instruction = SolanaInstruction(
+        execution_index=0,
+        parent_execution_index=None,
+        program_id=JUPITER_LEND_EARN_PROGRAM,
+        data=LEND_WITHDRAW_DISCRIMINATOR,
+        accounts=[SolanaAddress('11111111111111111111111111111111')] * 12,
+    )
+    transaction = SolanaTransaction(
+        fee=5000,
+        slot=1,
+        success=True,
+        signature=Signature.default(),
+        block_time=Timestamp(1700000000),
+        account_keys=[],
+        instructions=[instruction],
+    )
+    context = SolanaDecoderContext(
+        instruction=instruction,
+        transaction=transaction,
+        decoded_events=[],
+        ata_data={},
+    )
+    output = decoder.decode_lend_earn_events(context)
+    assert output == DEFAULT_SOLANA_DECODING_OUTPUT
+    base_tools.get_or_create_solana_token.assert_not_called()
