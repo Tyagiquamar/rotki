@@ -43,3 +43,64 @@ def test_across_fill_from_arbitrum(
             'transfer_id': '3982708',
         }},
     )]
+
+
+@pytest.mark.parametrize(
+    ('discriminator_name', 'payload_len'),
+    [
+        ('FUNDS_DEPOSITED_DISCRIMINATOR', 219),
+        ('FILLED_RELAY_DISCRIMINATOR', 391),
+    ],
+)
+def test_across_decode_truncated_event_data(
+        discriminator_name: str,
+        payload_len: int,
+) -> None:
+    """Truncated Across Anchor event payloads return default output instead of decoding
+    partial slices or failing during address conversion.
+    """
+    from unittest.mock import MagicMock
+
+    from rotkehlchen.chain.solana.decoding.constants import ANCHOR_EVENT_DISCRIMINATOR
+    from rotkehlchen.chain.solana.decoding.structures import (
+        DEFAULT_SOLANA_DECODING_OUTPUT,
+        SolanaDecoderContext,
+    )
+    from rotkehlchen.chain.solana.modules.across import constants as across_constants
+    from rotkehlchen.chain.solana.modules.across.decoder import AcrossDecoder
+    from rotkehlchen.chain.solana.rpc import Signature
+    from rotkehlchen.chain.solana.types import SolanaInstruction, SolanaTransaction
+    from rotkehlchen.types import Timestamp
+
+    base_tools = MagicMock()
+    decoder = AcrossDecoder(
+        node_inquirer=MagicMock(),
+        base_tools=base_tools,
+        msg_aggregator=MagicMock(),
+    )
+    discriminator: bytes = getattr(across_constants, discriminator_name)
+    instruction = SolanaInstruction(
+        execution_index=0,
+        parent_execution_index=None,
+        program_id=across_constants.ACROSS_SPOKE_POOL,
+        data=ANCHOR_EVENT_DISCRIMINATOR + discriminator + b'\x00' * payload_len,
+        accounts=[],
+    )
+    transaction = SolanaTransaction(
+        fee=5000,
+        slot=1,
+        success=True,
+        signature=Signature.default(),
+        block_time=Timestamp(1700000000),
+        account_keys=[],
+        instructions=[instruction],
+    )
+    context = SolanaDecoderContext(
+        instruction=instruction,
+        transaction=transaction,
+        decoded_events=[],
+        ata_data={},
+    )
+    output = decoder.decode_bridge(context)
+    assert output == DEFAULT_SOLANA_DECODING_OUTPUT
+    base_tools.is_tracked.assert_not_called()

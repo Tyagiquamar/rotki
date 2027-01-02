@@ -48,6 +48,15 @@ class AcrossDecoder(SolanaDecoderInterface):
             context: SolanaDecoderContext,
             event_data: bytes,
     ) -> SolanaDecodingOutput:
+        if len(event_data) < 220:
+            log.error(
+                'Encountered malformed Across FundsDeposited event (%d bytes, expected >= 220) '
+                'in Solana transaction %s',
+                len(event_data),
+                context.transaction.signature,
+            )
+            return DEFAULT_SOLANA_DECODING_OUTPUT
+
         depositor = bytes_to_solana_address(event_data[156:188])
         if not self.base.is_tracked(depositor):
             return DEFAULT_SOLANA_DECODING_OUTPUT
@@ -98,6 +107,15 @@ class AcrossDecoder(SolanaDecoderInterface):
             context: SolanaDecoderContext,
             event_data: bytes,
     ) -> SolanaDecodingOutput:
+        if len(event_data) < 392:
+            log.error(
+                'Encountered malformed Across FilledRelay event (%d bytes, expected >= 392) '
+                'in Solana transaction %s',
+                len(event_data),
+                context.transaction.signature,
+            )
+            return DEFAULT_SOLANA_DECODING_OUTPUT
+
         recipient = bytes_to_solana_address(event_data[320:352])
         if not self.base.is_tracked(recipient):
             return DEFAULT_SOLANA_DECODING_OUTPUT
