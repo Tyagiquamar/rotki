@@ -54,6 +54,15 @@ class PumpFunDecoder(SolanaDecoderInterface):
             log.error(f'Failed to find Pump.fun buy event instruction in transaction {context.transaction!s}')  # noqa: E501
             return DEFAULT_SOLANA_DECODING_OUTPUT
 
+        if len(buy_event_data) < 352:
+            log.error(
+                'Encountered malformed Pump.fun buy event (%d bytes, expected >= 352) '
+                'in Solana transaction %s',
+                len(buy_event_data),
+                context.transaction.signature,
+            )
+            return DEFAULT_SOLANA_DECODING_OUTPUT
+
         protocol_fee = int.from_bytes(buy_event_data[88:96], byteorder='little')
         protocol_fee_recipient = bytes_to_solana_address(buy_event_data[240:272])
         coin_creator_fee = int.from_bytes(buy_event_data[344:352], byteorder='little')
